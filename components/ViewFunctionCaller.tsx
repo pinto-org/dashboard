@@ -19,7 +19,7 @@ interface ABIFunction {
   outputs: ABIInput[];
 }
 
-const ViewFunctionCaller: React.FC = () => {
+const ViewFunctionCaller: React.FC<{ title?: string }> = ({ title = 'View Functions' }) => {
   const [selectedFunction, setSelectedFunction] = useState<string>('');
   const [inputValues, setInputValues] = useState<{ [key: string]: string }>({});
   const [result, setResult] = useState<any>(null);
@@ -170,22 +170,16 @@ const ViewFunctionCaller: React.FC = () => {
     const placeholder = getPlaceholder(input.type);
 
     return (
-      <div key={input.name} style={{ marginBottom: '10px' }}>
-        <label style={{ display: 'block', marginBottom: '4px' }}>
-          <strong>{input.name}</strong> ({input.type})
+      <div key={input.name}>
+        <label className="block text-xs text-gray-400 mb-1">
+          <span className="font-medium text-gray-300">{input.name}</span> ({input.type})
         </label>
         <input
           type="text"
           value={inputValues[input.name] || ''}
           onChange={(e) => handleInputChange(input.name, e.target.value)}
           placeholder={placeholder}
-          style={{
-            width: '100%',
-            padding: '8px',
-            border: '1px solid #ccc',
-            borderRadius: '4px',
-            fontFamily: 'monospace',
-          }}
+          className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded text-white font-mono text-sm focus:outline-none focus:border-blue-500"
         />
       </div>
     );
@@ -202,24 +196,17 @@ const ViewFunctionCaller: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '20px', maxWidth: '800px', margin: '0 auto' }}>
-      <h2>View Function Caller</h2>
-      <p>Call any view function on the Beanstalk contract</p>
-
-      <div style={{ marginBottom: '20px' }}>
-        <label style={{ display: 'block', marginBottom: '8px' }}>
-          <strong>Select Function:</strong>
+    <div className="bg-gray-800 border border-gray-700 rounded p-4">
+      <h2 className="text-lg font-semibold mb-4">{title}</h2>
+      <div className="space-y-4">
+      <div>
+        <label className="block text-sm font-medium text-gray-300 mb-2">
+          Select Function
         </label>
         <select
           value={selectedFunction}
           onChange={handleFunctionChange}
-          style={{
-            width: '100%',
-            padding: '10px',
-            fontSize: '14px',
-            border: '1px solid #ccc',
-            borderRadius: '4px',
-          }}
+          className="w-full px-3 py-2 bg-gray-800 border border-gray-700 rounded text-white focus:outline-none focus:border-blue-500"
         >
           <option value="">-- Select a view function --</option>
           {viewFunctions.map((func) => (
@@ -232,17 +219,10 @@ const ViewFunctionCaller: React.FC = () => {
       </div>
 
       {selectedFunctionABI && (
-        <div>
+        <div className="space-y-4">
           {selectedFunctionABI.inputs.length > 0 && (
-            <div
-              style={{
-                marginBottom: '20px',
-                padding: '15px',
-                backgroundColor: '#f5f5f5',
-                borderRadius: '4px',
-              }}
-            >
-              <h3 style={{ marginTop: 0 }}>Input Parameters:</h3>
+            <div className="bg-gray-800 border border-gray-700 rounded p-4 space-y-3">
+              <h3 className="text-sm font-medium text-gray-300">Input Parameters</h3>
               {selectedFunctionABI.inputs.map((input) => renderInput(input))}
             </div>
           )}
@@ -250,15 +230,11 @@ const ViewFunctionCaller: React.FC = () => {
           <button
             onClick={callFunction}
             disabled={loading}
-            style={{
-              padding: '10px 20px',
-              fontSize: '16px',
-              backgroundColor: loading ? '#ccc' : '#007bff',
-              color: 'white',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: loading ? 'not-allowed' : 'pointer',
-            }}
+            className={`px-4 py-2 rounded font-medium ${
+              loading
+                ? 'bg-gray-600 cursor-not-allowed'
+                : 'bg-blue-600 hover:bg-blue-700'
+            } text-white`}
           >
             {loading ? 'Calling...' : 'Call Function'}
           </button>
@@ -266,67 +242,38 @@ const ViewFunctionCaller: React.FC = () => {
       )}
 
       {error && (
-        <div
-          style={{
-            marginTop: '20px',
-            padding: '15px',
-            backgroundColor: '#ffebee',
-            border: '1px solid #f44336',
-            borderRadius: '4px',
-            color: '#c62828',
-          }}
-        >
+        <div className="bg-red-900/30 border border-red-700 rounded p-4 text-red-200">
           <strong>Error:</strong> {error}
         </div>
       )}
 
       {result !== null && selectedFunctionABI && (
-        <div
-          style={{
-            marginTop: '20px',
-            padding: '15px',
-            backgroundColor: '#e8f5e9',
-            border: '1px solid #4caf50',
-            borderRadius: '4px',
-          }}
-        >
-          <h3 style={{ marginTop: 0 }}>Result:</h3>
+        <div className="bg-green-900/30 border border-green-700 rounded p-4">
+          <h3 className="text-sm font-medium text-green-300 mb-2">Result</h3>
           {selectedFunctionABI.outputs.length === 1 ? (
-            <pre
-              style={{
-                backgroundColor: 'white',
-                padding: '10px',
-                borderRadius: '4px',
-                overflow: 'auto',
-              }}
-            >
+            <pre className="bg-gray-800 border border-gray-700 rounded p-3 overflow-auto text-sm text-gray-200">
               {formatOutput(result, selectedFunctionABI.outputs[0])}
             </pre>
           ) : (
-            selectedFunctionABI.outputs.map((output, index) => (
-              <div key={index} style={{ marginBottom: '10px' }}>
-                <strong>
-                  {output.name || `Output ${index}`} ({output.type}):
-                </strong>
-                <pre
-                  style={{
-                    backgroundColor: 'white',
-                    padding: '10px',
-                    borderRadius: '4px',
-                    overflow: 'auto',
-                    marginTop: '5px',
-                  }}
-                >
-                  {formatOutput(
-                    Array.isArray(result) ? result[index] : result[output.name],
-                    output
-                  )}
-                </pre>
-              </div>
-            ))
+            <div className="space-y-2">
+              {selectedFunctionABI.outputs.map((output, index) => (
+                <div key={index}>
+                  <div className="text-sm text-gray-400 mb-1">
+                    {output.name || `Output ${index}`} ({output.type})
+                  </div>
+                  <pre className="bg-gray-800 border border-gray-700 rounded p-3 overflow-auto text-sm text-gray-200">
+                    {formatOutput(
+                      Array.isArray(result) ? result[index] : result[output.name],
+                      output
+                    )}
+                  </pre>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       )}
+      </div>
     </div>
   );
 };

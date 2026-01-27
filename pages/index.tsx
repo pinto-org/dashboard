@@ -5,7 +5,8 @@ import { BigNumber, ethers } from 'ethers';
 import Sunrises from '../components/Sunrises';
 import FertQueue from '../components/FertQueue';
 import BeanstalkStorage from '../components/BeanstalkStorage';
-import { Storage } from '../generated/Beanstalk'; 
+import ViewFunctionCaller from '../components/ViewFunctionCaller';
+import { Storage } from '../generated/Beanstalk';
 import Page from '../components/layout/Page';
 import { shortenAddress } from '../lib/utils';
 import { BEAN, PINTOWETH, PINTOCBETH, PINTOCBBTC, PINTOUSDC, PINTOWSOL } from '../lib/constants';
@@ -46,6 +47,7 @@ const Home: NextPage = () => {
           raw={raw}
         />
         <BeanstalkStorage displayResult={true} />
+        <ViewFunctionCaller />
       </div>
       <div className={COL_ITEM}>
         <CallsModule
