@@ -15,6 +15,7 @@ const Page : React.FC<{
         <div><Link href="/">Protocol</Link></div>
         <div><Link href="/infra">Subgraphs</Link></div>
         <div><Link href="/storage">Contract Storage</Link></div>
+        <div><Link href="/caller">View Functions</Link></div>
       </div>
         <div className="flex flex-row items-center space-x-1 cursor">
           {rightHeader}
