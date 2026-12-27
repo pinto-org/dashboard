@@ -8,9 +8,19 @@ const readings = [
   { name: 'Soil', args: { season: 10, soil: '4' } },
   { name: 'WellOracle', args: { season: 10, well: 'USDC', deltaB: '1000000' } },
   { name: 'WellOracle', args: { season: 10, well: 'USDC', deltaB: '0' } },
-  { name: 'TemperatureChange', args: { season: 11, absChange: -500000 } }
-];
-const grouped = groupSunrises(readings);
+  { name: 'TemperatureChange', args: { season: 11, absChange: -500000 } },
+  { name: 'Sunrise', args: { season: 10 } },
+  { name: 'Sunrise', args: { season: 11 } },
+].map((log, logIndex) => ({ ...log, transactionHash: 'tx' + log.args.season, logIndex }));
+const grouped = groupSunrises([
+  { ...readings[0], transactionHash: 'other checkpoint' },
+  ...readings,
+  readings[0], // A repeated copy of the same log is not a second observation.
+  { ...readings[3], transactionHash: 'other initialization' },
+  { ...readings[0], transactionHash: 'tx11' }, // Matches the wrong Season.
+  { ...readings[1], args: { season: 12, soil: '1' }, transactionHash: 'tx12' },
+]);
+assert.deepEqual(Object.keys(grouped), ['10', '11']);
 assert.deepEqual(grouped[10].WellOracle.map(event => event.deltaB), ['-1500001', '1000000', '0']);
 assert.equal(grouped[10].Soil.soil, '4');
 assert.equal(grouped[11].TemperatureChange.absChange, -500000);
@@ -26,7 +36,7 @@ ranges.forEach(({ fromBlock, toBlock }, i) => {
 });
 assert.deepEqual(sunriseRanges(10, 5), [{ fromBlock: 0, toBlock: 10 }]);
 
-for (const name of ['WellOracle', 'TemperatureChange', 'Soil']) {
+for (const name of ['Sunrise', 'WellOracle', 'TemperatureChange', 'Soil']) {
   const event = abi.find(item => item.type === 'event' && item.name === name);
   assert.equal(event.inputs[0].name, 'season');
   assert.equal(event.inputs[0].indexed, true);

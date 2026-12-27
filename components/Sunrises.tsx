@@ -6,7 +6,7 @@ import { shortenAddress } from "../lib/utils";
 import { groupSunrises, sunriseRanges } from "../lib/sunrises";
 
 const NUM_SEASONS = 5;
-const EVENT_NAMES = ['WellOracle', 'TemperatureChange', 'Soil'];
+const EVENT_NAMES = ['Sunrise', 'WellOracle', 'TemperatureChange', 'Soil'];
 
 type Seasons = Record<string, {
   WellOracle: { well: string; deltaB: ethers.BigNumber }[];
@@ -60,7 +60,7 @@ async function recentSunrises(): Promise<Seasons> {
   const current = await contracts.beanstalk.season({ blockTag: head });
   const count = Math.min(NUM_SEASONS, current + 1);
   const abi = contracts.beanstalk.interface;
-  // All three events index the Season as the first topic after the signature.
+  // All four events index the Season as the first topic after the signature.
   const topics = [
     EVENT_NAMES.map(name => abi.getEventTopic(name)),
     Array.from({ length: count }, (_, i) => ethers.utils.hexZeroPad(ethers.utils.hexlify(current - i), 32)),
@@ -69,7 +69,11 @@ async function recentSunrises(): Promise<Seasons> {
   const logs = await Promise.all(ranges.map(range =>
     provider.getLogs({ address: contracts.beanstalk.address, topics, ...range })
   ));
-  return groupSunrises(logs.flat().map(log => abi.parseLog(log)));
+  return groupSunrises(logs.flat().map(log => ({
+    ...abi.parseLog(log),
+    transactionHash: log.transactionHash,
+    logIndex: log.logIndex,
+  })));
 }
 
 export default function Sunrises() {
