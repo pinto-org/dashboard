@@ -31,7 +31,7 @@ const Slot = ({
   const [name, method, parseResult, args, desc] = slot;
 
   ///
-  let content;
+  let content = data ? <em>Unavailable</em> : <em>Loading…</em>;
   let displayMode : 'column' | 'row' = 'row';
   if (data && data[index] != undefined) {
     const dType = typeof data[index];
@@ -112,39 +112,36 @@ const CallsModule : React.FC<{
   multicall = true,
 }) => {
   const [data, setData] = useState<null | any[]>(null);
-  const [status, setStatus] = useState<'loading' | 'ready'>('loading');
   useEffect(() => {
-    (async () => {
-      try {
-        if (multicall) {
+    let active = true;
+    async function load() {
+      if (multicall) {
+        try {
           await ethcallProvider.init();
           const results = await ethcallProvider.all(
-            slots.map(slot => {
-              const args = (slot[3] || []);
-              return (contracts.multi.beanstalk as unknown as Contract)[slot[1]](...args);
-            })
+            slots.map(([, method, , args = []]) =>
+              (contracts.multi.beanstalk as unknown as Contract)[method](...args)
+            )
           );
-          setData(results);
-          setStatus('ready');
-        } else {
-          const results = await Promise.all(
-            slots
-              .map(slot => {
-                const args = (slot[3] || []);
-                // console.log(slot[0], slot[1], contracts.beanstalk[slot[1]](...args))
-                return (contracts.beanstalk[slot[1]](...args) as Promise<any>).catch((err) => {
-                  console.error(err);
-                  return null;
-                });
-              }),
-          );
-          setData(results);
-          setStatus('ready');
+          if (active) setData(results);
+          return;
+        } catch {
+          // A single unavailable token or oracle must not blank the entire module.
         }
-      } catch (err) {
-        console.error(err);
       }
-    })()
+      const results = await Promise.all(
+        slots.map(async ([, method, , args = []]) => {
+          try {
+            return await contracts.beanstalk[method](...args);
+          } catch {
+            return null;
+          }
+        })
+      );
+      if (active) setData(results);
+    }
+    load();
+    return () => { active = false; };
   }, [multicall, slots])
   return (
     <Module title={title}>

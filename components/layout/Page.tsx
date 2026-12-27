@@ -1,5 +1,7 @@
 import React from "react";
 import Link from 'next/link';
+import { chainId } from '../../lib/provider';
+import { BASE } from '../../lib/baseProvider';
 
 const Page : React.FC<{
   children: React.ReactNode;
@@ -24,7 +26,7 @@ const Page : React.FC<{
         {children}
       </div>
       <div className="px-2 py-2 border-t text-sm text-gray-600 border-gray-800 w-full">
-        Connected to {process.env.NEXT_PUBLIC_RPC_URL || 'unknown'} ({process.env.NEXT_PUBLIC_CHAIN_ID || '?'})
+        {chainId === BASE.chainId ? 'Base' : `Chain ${chainId}`}
       </div>
     </div>
   )
