@@ -40,15 +40,25 @@ async function testHistory() {
       throw new Error('Older state unavailable');
     },
   };
+  function logsFor(block) {
+    const season = block === 75_000_000 ? 11 : 10;
+    return readings.filter(log => log.args.season === season).map(log => ({
+      ...log,
+      address: 'Pinto',
+      blockNumber: block,
+      transactionHash: '0x' + 'ab'.repeat(32),
+      topics: [log.name, '0x' + season.toString(16).padStart(64, '0')],
+    }));
+  }
   const provider = {
-    async getLogs({ address, fromBlock, toBlock }) {
+    async getLogs({ address, fromBlock, toBlock, topics }) {
       assert.equal(address, 'Pinto');
       assert.equal(fromBlock, toBlock);
+      const logs = logsFor(fromBlock);
+      assert.equal(topics[1], logs[0].topics[1]);
+      assert.ok(topics[0].includes('Sunrise'));
       reads.push(fromBlock);
-      const season = fromBlock === 75_000_000 ? 11 : 10;
-      return readings.filter(log => log.args.season === season)
-        .map(log => ({ ...log, topics: [log.name] }))
-        .concat({ topics: ['Other'] });
+      return logs.concat({ topics: ['Other'] });
     },
   };
   await assert.rejects(
@@ -56,13 +66,49 @@ async function testHistory() {
     /Older state unavailable/
   );
   assert.deepEqual(reads, ['latest', 75_000_000, 74_999_999, 74_978_231, 74_978_230]);
-  assert.deepEqual(rows, [[11, grouped[11]], [10, grouped[10]]]);
+  assert.deepEqual(rows, [
+    [11, { block: 75_000_000, events: grouped[11] }],
+    [10, { block: 74_978_231, events: grouped[10] }],
+  ]);
   reads.length = 0;
   await recentSunrises(contract, provider, 1, () => true);
   assert.deepEqual(reads, ['latest', 75_000_000]);
   reads.length = 0;
   await recentSunrises(contract, provider, 5, () => false);
   assert.deepEqual(reads, ['latest', 75_000_000]);
+
+  const block = 75_000_000;
+  const logs = logsFor(block);
+  const receipt = {
+    blockNumber: '0x' + block.toString(16),
+    transactionHash: logs[0].transactionHash, status: '0x1',
+    logs: logs.map(log => ({ ...log, logIndex: '0x' + log.logIndex.toString(16) })),
+  };
+  const requests = [];
+  const backup = {
+    async send(method, params) {
+      requests.push([method, params]);
+      return [null, { ...receipt, status: '0x0' }, receipt];
+    },
+  };
+  async function firstRow(provider) {
+    let row;
+    await recentSunrises(contract, provider, 1, (_, result) => { row = result; });
+    return row;
+  }
+  for (const getLogs of [async () => { throw new Error('Unavailable'); }, async () => [logs[0]]]) {
+    assert.deepEqual(await firstRow({ ...backup, getLogs }), rows[0][1]);
+    assert.deepEqual(requests.splice(0), [['eth_getBlockReceipts', [receipt.blockNumber]]]);
+  }
+  for (const invalid of [
+    null, {}, [], [{ ...receipt, blockNumber: 100 }], [{ ...receipt, status: '0x0' }],
+    [{ ...receipt, transactionHash: 'wrong' }], [{ ...receipt, logs: null }],
+    [{ ...receipt, logs: logs.map(log => ({ ...log, address: 'Other' })) }],
+    [{ ...receipt, logs: logs.map(log => ({ ...log, removed: true })) }],
+  ]) {
+    const row = await firstRow({ getLogs: async () => [], send: async () => invalid });
+    assert.deepEqual(row, { block, events: undefined });
+  }
 }
 
 testHistory();

@@ -64,6 +64,13 @@ async function test() {
   for (const method of ['eth_sendTransaction', 'eth_sendRawTransaction', 'personal_sign']) {
     await assert.rejects(provider.send(method, []), /read-only/);
   }
+  // Only a single explicit block is permitted, always on the public reader.
+  const configuredProvider = new BaseReadProvider(configured);
+  await configuredProvider.send('eth_getBlockReceipts', ['0x10']);
+  assert.deepEqual(calls.splice(0), [['public', 'eth_getBlockReceipts', ['0x10']]]);
+  for (const invalid of [['latest'], ['0x10', '0x11'], [], [-1], ['0xzz']]) {
+    await assert.rejects(configuredProvider.send('eth_getBlockReceipts', invalid));
+  }
   assert.deepEqual(calls, []);
 }
 

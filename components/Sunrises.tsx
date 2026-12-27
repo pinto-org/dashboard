@@ -7,21 +7,29 @@ import { recentSunrises } from "../lib/sunrises";
 
 const NUM_SEASONS = 5;
 
-type Seasons = Record<string, {
+type Events = {
   WellOracle: { well: string; deltaB: ethers.BigNumber }[];
   TemperatureChange?: { caseId: ethers.BigNumber; absChange: number };
   Soil?: { soil: ethers.BigNumber };
-}>;
+};
+type Seasons = Record<string, { block: number; events?: Events }>;
 const none = <em>None</em>;
 
-export function Sunrise({ season, events }: { season: string, events: Seasons[string] }) {
+export function Sunrise({ season, block, events }: { season: string } & Seasons[string]) {
   const [exp, setExp] = useState(false);
+  if (!events) return (
+    <div className="border-gray-400 border-b px-2 py-1">
+      Sunrise #{season}
+      <div className="text-sm">Block {block} · Event details unavailable</div>
+    </div>
+  );
   const total = events.WellOracle.reduce((sum, event) => sum.add(event.deltaB), ethers.constants.Zero);
   return (
     <div key={season} className="border-gray-400 border-b px-2 py-1 hover:bg-gray-800 cursor-pointer" onClick={() => setExp(!exp)}>
       Sunrise #{season}
       {exp && (
         <div className="ml-2 mt-1 space-y-2 text-sm">
+          <div>Block {block}</div>
           <div>
             <h2 className="font-bold">WellOracle</h2>
             {events.WellOracle.length ? (
@@ -60,9 +68,9 @@ export default function Sunrises() {
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
-    recentSunrises(contracts.beanstalk, provider, NUM_SEASONS, (season: number, events: Seasons[string]) => {
+    recentSunrises(contracts.beanstalk, provider, NUM_SEASONS, (season: number, row: Seasons[string]) => {
       if (!active) return false;
-      setSeasonEvents(prev => ({ ...prev, [season]: events }));
+      setSeasonEvents(prev => ({ ...prev, [season]: row }));
       return true;
     }).then(
       () => { if (active) setLoading(false); },
@@ -77,7 +85,7 @@ export default function Sunrises() {
         Sunrises
       </h2>
       {seasons.map(season => (
-        <Sunrise key={season} season={season} events={eventsBySeason[season]} />
+        <Sunrise key={season} season={season} {...eventsBySeason[season]} />
       ))}
       {failed ? <div role="status">{seasons.length ? 'Earlier Sunrises unavailable' : 'Sunrise data unavailable'}</div> :
         loading ? <div>Loading…</div> : !seasons.length ? <div>No recent Sunrise events</div> : null}
