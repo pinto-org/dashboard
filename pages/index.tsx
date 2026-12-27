@@ -3,18 +3,24 @@ import type { NextPage } from 'next'
 import CallsModule from '../components/CallsModule';
 import { BigNumber, ethers } from 'ethers';
 import Sunrises from '../components/Sunrises';
-import FertQueue from '../components/FertQueue';
 import BeanstalkStorage from '../components/BeanstalkStorage';
 import ViewFunctionCaller from '../components/ViewFunctionCaller';
-import { Storage } from '../generated/Beanstalk';
+import type { Beanstalk } from '../generated/Beanstalk';
 import Page from '../components/layout/Page';
 import { shortenAddress } from '../lib/utils';
-import { BEAN, PINTOWETH, PINTOCBETH, PINTOCBBTC, PINTOUSDC, PINTOWSOL } from '../lib/constants';
+import { BEAN, PINTOWETH, PINTOCBETH, PINTOCBBTC, PINTOUSDC, PINTOWSOL, PINTOWSTETH } from '../lib/constants';
 
 export const localeNumber = (decimals: number, maxFractionDigits?: number) => 
   (v: ethers.BigNumber) => parseFloat(ethers.utils.formatUnits(v, decimals)).toLocaleString('en-us', { maximumFractionDigits: maxFractionDigits ?? 3 });
 export const percentNumber = (decimals: number, maxFractionDigits?: number) =>
   (v: ethers.BigNumber) => `${(parseFloat(ethers.utils.formatUnits(v, decimals))*100).toFixed(maxFractionDigits ?? 4)}%`
+
+// STALK_BDV_PRECISION is 1e10. Maximum Temperature is in 1e6
+// percentage points, and percentNumber already multiplies by 100.
+const formatGrownPerPdv = localeNumber(10, 4);
+const formatMaxTemperature = percentNumber(8, 2);
+const formatSeeds = (value: Awaited<ReturnType<Beanstalk['tokenSettings']>>) =>
+  localeNumber(6)(BigNumber.from(value.stalkEarnedPerSeason));
 
 const COL_ITEM = "space-y-4 min-w-[300px]";
 
@@ -51,21 +57,20 @@ const Home: NextPage = () => {
       </div>
       <div className={COL_ITEM}>
         <CallsModule
-          title="BDV"
+          title="PDV"
           slots={[
             ["Pinto", "bdv", localeNumber(6, 6), [BEAN, ethers.utils.parseUnits('1', 6)]],
-            ["Pinto:WETH", "bdv", localeNumber(6, 6), [PINTOWETH, ethers.utils.parseUnits('1', 18)]],
             ["Pinto:cbETH", "bdv", localeNumber(6, 6), [PINTOCBETH, ethers.utils.parseUnits('1', 18)]],
             ["Pinto:cbBTC", "bdv", localeNumber(6, 6), [PINTOCBBTC, ethers.utils.parseUnits('1', 18)]],
-            ["Pinto:WSOL", "bdv", localeNumber(6, 6), [PINTOWSOL, ethers.utils.parseUnits('1', 18)]],
             ["Pinto:USDC", "bdv", localeNumber(6, 6), [PINTOUSDC, ethers.utils.parseUnits('1', 18)]],
             ["Deposited Pinto PDV", "getTotalDepositedBdv", localeNumber(6, 0), [BEAN]],
-            ["Deposited Pinto:WETH BDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOWETH]],
-            ["Deposited Pinto:cbETH BDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOCBETH]],
-            ["Deposited Pinto:cbBTC BDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOCBBTC]],
-            ["Deposited Pinto:WSOL BDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOWSOL]],
-            ["Deposited Pinto:USDC BDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOUSDC]],
-            ["Total Deposited BDV", "getTotalBdv", localeNumber(6, 0)],
+            ["Deposited Pinto:WETH (former) PDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOWETH]],
+            ["Deposited Pinto:cbETH PDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOCBETH]],
+            ["Deposited Pinto:cbBTC PDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOCBBTC]],
+            ["Deposited Pinto:WSOL (former) PDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOWSOL]],
+            ["Deposited Pinto:wstETH (former) PDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOWSTETH]],
+            ["Deposited Pinto:USDC PDV", "getTotalDepositedBdv", localeNumber(6, 0), [PINTOUSDC]],
+            ["Total Deposited PDV", "getTotalBdv", localeNumber(6, 0)],
           ]}
           raw={raw}
         />
@@ -74,24 +79,22 @@ const Home: NextPage = () => {
         <CallsModule
           title="Convert"
           slots={[
-            ["1 Pinto -> Pinto:WETH",         "getAmountOut",   localeNumber(18, 6), [BEAN, PINTOWETH, ethers.utils.parseUnits('1', 6)]],
-            ["1 Pinto:WETH -> Pinto",         "getAmountOut",   localeNumber(6, 6),  [PINTOWETH, BEAN, ethers.utils.parseUnits('1', 18)]],
+            ["1 Pinto:WETH (former) -> Pinto",         "getAmountOut",   localeNumber(6, 6),  [PINTOWETH, BEAN, ethers.utils.parseUnits('1', 18)]],
             ["1 Pinto -> Pinto:cbETH",        "getAmountOut",   localeNumber(18, 6), [BEAN, PINTOCBETH, ethers.utils.parseUnits('1', 6)]],
-            ["1 Pinto:wstETH -> Pinto",       "getAmountOut",   localeNumber(6, 6),  [PINTOCBETH, BEAN, ethers.utils.parseUnits('1', 18)]],
+            ["1 Pinto:cbETH -> Pinto",       "getAmountOut",   localeNumber(6, 6),  [PINTOCBETH, BEAN, ethers.utils.parseUnits('1', 18)]],
             ["1 Pinto -> Pinto:cbBTC",        "getAmountOut",   localeNumber(18, 6), [BEAN, PINTOCBBTC, ethers.utils.parseUnits('1', 6)]],
             ["1 Pinto:cbBTC -> Pinto",        "getAmountOut",   localeNumber(6, 6),  [PINTOCBBTC, BEAN, ethers.utils.parseUnits('1', 18)]],
-            ["1 Pinto -> Pinto:WSOL",         "getAmountOut",   localeNumber(18, 6), [BEAN, PINTOWSOL, ethers.utils.parseUnits('1', 6)]],
-            ["1 Pinto:WSOL -> Pinto",         "getAmountOut",   localeNumber(6, 6),  [PINTOWSOL, BEAN, ethers.utils.parseUnits('1', 18)]],
+            ["1 Pinto:WSOL (former) -> Pinto",         "getAmountOut",   localeNumber(6, 6),  [PINTOWSOL, BEAN, ethers.utils.parseUnits('1', 18)]],
+            ["1 Pinto:wstETH (former) -> Pinto",         "getAmountOut",   localeNumber(6, 6),  [PINTOWSTETH, BEAN, ethers.utils.parseUnits('1', 18)]],
             ["1 Pinto -> Pinto:USDC",         "getAmountOut",   localeNumber(18, 6), [BEAN, PINTOUSDC, ethers.utils.parseUnits('1', 6)]],
             ["1 Pinto:USDC -> Pinto",         "getAmountOut",   localeNumber(6, 6),  [PINTOUSDC, BEAN, ethers.utils.parseUnits('1', 18)]],
-            ["Max: Pinto -> Pinto:WETH",      "getMaxAmountIn", localeNumber(6, 0),  [BEAN, PINTOWETH]],
-            ["Max: Pinto:WETH -> Pinto",      "getMaxAmountIn", localeNumber(18, 0), [PINTOWETH, BEAN]],
+            ["Max: Pinto:WETH (former) -> Pinto",      "getMaxAmountIn", localeNumber(18, 0), [PINTOWETH, BEAN]],
             ["Max: Pinto -> Pinto:cbETH",     "getMaxAmountIn", localeNumber(6, 0),  [BEAN, PINTOCBETH]],
             ["Max: Pinto:cbETH -> Pinto",     "getMaxAmountIn", localeNumber(18, 0), [PINTOCBETH, BEAN]],
             ["Max: Pinto -> Pinto:cbBTC",     "getMaxAmountIn", localeNumber(6, 0),  [BEAN, PINTOCBBTC]],
             ["Max: Pinto:cbBTC -> Pinto",     "getMaxAmountIn", localeNumber(18, 0), [PINTOCBBTC, BEAN]],
-            ["Max: Pinto -> Pinto:WSOL",      "getMaxAmountIn", localeNumber(6, 0),  [BEAN, PINTOWSOL]],
-            ["Max: Pinto:WSOL -> Pinto",      "getMaxAmountIn", localeNumber(18, 0), [PINTOWSOL, BEAN]],
+            ["Max: Pinto:WSOL (former) -> Pinto",      "getMaxAmountIn", localeNumber(18, 0), [PINTOWSOL, BEAN]],
+            ["Max: Pinto:wstETH (former) -> Pinto",      "getMaxAmountIn", localeNumber(18, 0), [PINTOWSTETH, BEAN]],
             ["Max: Pinto -> Pinto:USDC",      "getMaxAmountIn", localeNumber(6, 0),  [BEAN, PINTOUSDC]],
             ["Max: Pinto:USDC -> Pinto",      "getMaxAmountIn", localeNumber(18, 0), [PINTOUSDC, BEAN]],
           ]}
@@ -103,31 +106,15 @@ const Home: NextPage = () => {
         <CallsModule
           title="Silo"
           slots={[
-            ["Pinto Seeds", "tokenSettings", (value: Storage.SiloSettingsStructOutput) => {
-              return localeNumber(6)(BigNumber.from(value.stalkEarnedPerSeason))
-            }, [BEAN]],
-            ["Pinto:WETH Seeds", "tokenSettings", (value: Storage.SiloSettingsStructOutput) => {
-              return localeNumber(6)(BigNumber.from(value.stalkEarnedPerSeason))
-            }, [PINTOWETH]],
-            ["Pinto:cbETH Seeds", "tokenSettings", (value: Storage.SiloSettingsStructOutput) => {
-              return localeNumber(6)(BigNumber.from(value.stalkEarnedPerSeason))
-            }, [PINTOCBETH]],
-            ["Pinto:cbBTC Seeds", "tokenSettings", (value: Storage.SiloSettingsStructOutput) => {
-              return localeNumber(6)(BigNumber.from(value.stalkEarnedPerSeason))
-            }, [PINTOCBBTC]],
-            ["Pinto:WSOL Seeds", "tokenSettings", (value: Storage.SiloSettingsStructOutput) => {
-              return localeNumber(6)(BigNumber.from(value.stalkEarnedPerSeason))
-            }, [PINTOWSOL]],
-            ["Pinto:USDC Seeds", "tokenSettings", (value: Storage.SiloSettingsStructOutput) => {
-              return localeNumber(6)(BigNumber.from(value.stalkEarnedPerSeason))
-            }, [PINTOUSDC]],
+            ["Pinto Seeds", "tokenSettings", formatSeeds, [BEAN]],
+            ["Pinto:cbETH Seeds", "tokenSettings", formatSeeds, [PINTOCBETH]],
+            ["Pinto:cbBTC Seeds", "tokenSettings", formatSeeds, [PINTOCBBTC]],
+            ["Pinto:USDC Seeds", "tokenSettings", formatSeeds, [PINTOUSDC]],
             ["Pinto Stem Tip", "stemTipForToken", undefined, [BEAN]],
-            ["Pinto:WETH Stem Tip", "stemTipForToken", undefined, [PINTOWETH]],
             ["Pinto:cbETH Stem Tip", "stemTipForToken", undefined, [PINTOCBETH]],
             ["Pinto:cbBTC Stem Tip", "stemTipForToken", undefined, [PINTOCBBTC]],
-            ["Pinto:WSOL Stem Tip", "stemTipForToken", undefined, [PINTOWSOL]],
             ["Pinto:USDC Stem Tip", "stemTipForToken", undefined, [PINTOUSDC]],
-            ["Average Grown Stalk/PDV", "getAverageGrownStalkPerBdv", localeNumber(4, 4)]
+            ["Average Grown Stalk/PDV", "getAverageGrownStalkPerBdv", formatGrownPerPdv]
           ]}
           raw={raw}
         />
@@ -136,7 +123,7 @@ const Home: NextPage = () => {
           slots={[
             ["Pods", "totalPods", localeNumber(6, 0), [0]],
             ["Soil", "totalSoil", localeNumber(6, 0), undefined],
-            ["Temperature", "maxTemperature", percentNumber(9, 2), undefined],
+            ["Maximum Temperature", "maxTemperature", formatMaxTemperature, undefined],
             ["Harvested Pods", "totalHarvested", localeNumber(6, 0), [0]],
             ["Harvestable Index", "harvestableIndex", localeNumber(6, 0), [0]]
           ]}
@@ -192,16 +179,16 @@ const Home: NextPage = () => {
         <CallsModule
           title="Season of Plenty"
           slots={[
-            ["Rain", "rain", (value: Storage.RainStructOutput) => ({
-              roots: localeNumber(12)(value.roots).toString(),
+            ["Rain", "rain", (value: Awaited<ReturnType<Beanstalk['rain']>>) => ({
+              rootsRaw: value.roots.toString(),
+              floodHarvestablePods: localeNumber(6)(value.floodHarvestablePods),
               pods: localeNumber(6)(value.pods).toString()
             })],
-            ["Seasons", "time", (value: Storage.SeasonStructOutput) => ({
+            ["Seasons", "time", (value: Awaited<ReturnType<Beanstalk['time']>>) => ({
               lastSopStart: value.lastSop.toString(),
               lastSopEnd: value.lastSopSeason.toString(),
               rainStart: value.rainStart.toString(),
-              raining: value.raining.toString(),
-              sopTime: (value.withdrawSeasons + 1).toString()
+              raining: value.raining.toString()
             })]
           ]}
           raw={raw}
