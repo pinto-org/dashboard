@@ -1,6 +1,6 @@
 // Run with node tests/sunrises.js
 const assert = require('node:assert/strict');
-const { groupSunrises, sunriseRanges } = require('../lib/sunrises');
+const { groupSunrises, recentSunrises } = require('../lib/sunrises');
 const abi = require('../contracts/abi/Beanstalk.json');
 
 const readings = [
@@ -27,14 +27,45 @@ assert.equal(grouped[11].TemperatureChange.absChange, -500000);
 assert.deepEqual(grouped[11].WellOracle, []);
 assert.deepEqual(groupSunrises([]), {});
 
-const ranges = sunriseRanges(75_000_000, 5);
-assert.equal(ranges[0].fromBlock, 75_000_000 - 108_000 + 1);
-assert.equal(ranges[ranges.length - 1].toBlock, 75_000_000);
-ranges.forEach(({ fromBlock, toBlock }, i) => {
-  assert.ok(toBlock >= fromBlock && toBlock - fromBlock < 9_000);
-  if (i) assert.equal(fromBlock, ranges[i - 1].toBlock + 1);
-});
-assert.deepEqual(sunriseRanges(10, 5), [{ fromBlock: 0, toBlock: 10 }]);
+async function testHistory() {
+  const reads = [];
+  const rows = [];
+  const contract = {
+    address: 'Pinto',
+    interface: { getEventTopic: name => name, parseLog: log => log },
+    async time({ blockTag }) {
+      reads.push(blockTag);
+      if (blockTag === 'latest') return { current: 11, sunriseBlock: 75_000_000 };
+      if (blockTag === 74_999_999) return { current: 10, sunriseBlock: 74_978_231 };
+      throw new Error('Older state unavailable');
+    },
+  };
+  const provider = {
+    async getLogs({ address, fromBlock, toBlock }) {
+      assert.equal(address, 'Pinto');
+      assert.equal(fromBlock, toBlock);
+      reads.push(fromBlock);
+      const season = fromBlock === 75_000_000 ? 11 : 10;
+      return readings.filter(log => log.args.season === season)
+        .map(log => ({ ...log, topics: [log.name] }))
+        .concat({ topics: ['Other'] });
+    },
+  };
+  await assert.rejects(
+    recentSunrises(contract, provider, 5, (season, events) => rows.push([season, events])),
+    /Older state unavailable/
+  );
+  assert.deepEqual(reads, ['latest', 75_000_000, 74_999_999, 74_978_231, 74_978_230]);
+  assert.deepEqual(rows, [[11, grouped[11]], [10, grouped[10]]]);
+  reads.length = 0;
+  await recentSunrises(contract, provider, 1, () => true);
+  assert.deepEqual(reads, ['latest', 75_000_000]);
+  reads.length = 0;
+  await recentSunrises(contract, provider, 5, () => false);
+  assert.deepEqual(reads, ['latest', 75_000_000]);
+}
+
+testHistory();
 
 for (const name of ['Sunrise', 'WellOracle', 'TemperatureChange', 'Soil']) {
   const event = abi.find(item => item.type === 'event' && item.name === name);

@@ -3,10 +3,9 @@ import contracts from "../lib/contracts"
 import { provider } from "../lib/provider";
 import { ethers } from "ethers";
 import { shortenAddress } from "../lib/utils";
-import { groupSunrises, sunriseRanges } from "../lib/sunrises";
+import { recentSunrises } from "../lib/sunrises";
 
 const NUM_SEASONS = 5;
-const EVENT_NAMES = ['Sunrise', 'WellOracle', 'TemperatureChange', 'Soil'];
 
 type Seasons = Record<string, {
   WellOracle: { well: string; deltaB: ethers.BigNumber }[];
@@ -55,50 +54,33 @@ export function Sunrise({ season, events }: { season: string, events: Seasons[st
   )
 }
 
-async function recentSunrises(): Promise<Seasons> {
-  const head = await provider.getBlockNumber();
-  const current = await contracts.beanstalk.season({ blockTag: head });
-  const count = Math.min(NUM_SEASONS, current + 1);
-  const abi = contracts.beanstalk.interface;
-  // All four events index the Season as the first topic after the signature.
-  const topics = [
-    EVENT_NAMES.map(name => abi.getEventTopic(name)),
-    Array.from({ length: count }, (_, i) => ethers.utils.hexZeroPad(ethers.utils.hexlify(current - i), 32)),
-  ];
-  const ranges = sunriseRanges(head, count);
-  const logs = await Promise.all(ranges.map(range =>
-    provider.getLogs({ address: contracts.beanstalk.address, topics, ...range })
-  ));
-  return groupSunrises(logs.flat().map(log => ({
-    ...abi.parseLog(log),
-    transactionHash: log.transactionHash,
-    logIndex: log.logIndex,
-  })));
-}
-
 export default function Sunrises() {
-  const [eventsBySeason, setSeasonEvents] = useState<Seasons | null>(null);
+  const [eventsBySeason, setSeasonEvents] = useState<Seasons>({});
+  const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
-    recentSunrises().then(
-      seasons => { if (active) setSeasonEvents(seasons); },
+    recentSunrises(contracts.beanstalk, provider, NUM_SEASONS, (season: number, events: Seasons[string]) => {
+      if (!active) return false;
+      setSeasonEvents(prev => ({ ...prev, [season]: events }));
+      return true;
+    }).then(
+      () => { if (active) setLoading(false); },
       () => { if (active) setFailed(true); }
     );
     return () => { active = false; };
   }, []);
+  const seasons = Object.keys(eventsBySeason).sort((a, b) => Number(b) - Number(a));
   return (
     <div className="border border-gray-400 max-w-sm">
       <h2 className="border-b border-gray-400 bg-gray-700 px-2 py-1 font-bold">
         Sunrises
       </h2>
-      {failed ? <div role="status">Sunrise data unavailable</div> :
-        !eventsBySeason ? <div>Loading…</div> :
-        !Object.keys(eventsBySeason).length ? <div>No recent Sunrise events</div> :
-        Object.keys(eventsBySeason).sort((a, b) => Number(b) - Number(a)).map(season => (
-          <Sunrise key={season} season={season} events={eventsBySeason[season]} />
-        ))
-      }
+      {seasons.map(season => (
+        <Sunrise key={season} season={season} events={eventsBySeason[season]} />
+      ))}
+      {failed ? <div role="status">{seasons.length ? 'Earlier Sunrises unavailable' : 'Sunrise data unavailable'}</div> :
+        loading ? <div>Loading…</div> : !seasons.length ? <div>No recent Sunrise events</div> : null}
     </div>
   )
 }
