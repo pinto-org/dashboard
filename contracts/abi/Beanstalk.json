@@ -8906,6 +8906,66 @@
   },
   {
     "inputs": [],
+    "name": "getAutoConvertState",
+    "outputs": [
+      {
+        "components": [
+          {
+            "internalType": "bool",
+            "name": "configured",
+            "type": "bool"
+          },
+          {
+            "internalType": "bool",
+            "name": "active",
+            "type": "bool"
+          },
+          {
+            "internalType": "bool",
+            "name": "paused",
+            "type": "bool"
+          },
+          {
+            "internalType": "uint32",
+            "name": "autoConvertCycleId",
+            "type": "uint32"
+          },
+          {
+            "internalType": "uint32",
+            "name": "configVersion",
+            "type": "uint32"
+          },
+          {
+            "internalType": "uint32",
+            "name": "activationSeason",
+            "type": "uint32"
+          },
+          {
+            "internalType": "uint32",
+            "name": "lastUsedObservationSeason",
+            "type": "uint32"
+          },
+          {
+            "internalType": "uint256",
+            "name": "totalBdvConverted",
+            "type": "uint256"
+          },
+          {
+            "internalType": "address[]",
+            "name": "wells",
+            "type": "address[]"
+          }
+        ],
+        "internalType": "struct IAutoConvert.State",
+        "name": "state",
+        "type": "tuple"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "getAverageGrownStalkPerBdv",
     "outputs": [
       {
