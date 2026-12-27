@@ -1,3 +1,4 @@
+import AutoConvert from '../components/AutoConvert';
 import React, { useState } from 'react';
 import type { NextPage } from 'next'
 import CallsModule from '../components/CallsModule';
@@ -39,6 +40,7 @@ const Home: NextPage = () => {
           raw={raw}
         />
         <Sunrises />
+        <AutoConvert raw={raw} />
         <CallsModule
           title="Owner"
           slots={[
