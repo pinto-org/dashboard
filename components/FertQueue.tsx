@@ -1,12 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { FertilizerFacet } from '../generated/Beanstalk';
+import { BigNumber, Contract } from 'ethers';
 import contracts from '../lib/contracts';
 
+// Not in the Pinto ABI. Kept for Beanstalk, where this page originates.
+type Fertilizer = { endBpf: BigNumber; supply: BigNumber };
+
 export default function FertQueue() {
-  const [queue, setQueue] = useState<null | FertilizerFacet.SupplyStructOutput[]>(null);
+  const [queue, setQueue] = useState<null | Fertilizer[]>(null);
   useEffect(() => {
     (async () => {
-      setQueue(await contracts.beanstalk.getFertilizers())
+      setQueue(await (contracts.beanstalk as Contract).getFertilizers())
     })()
   }, []);
   return (

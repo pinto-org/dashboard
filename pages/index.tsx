@@ -101,7 +101,6 @@ const Home: NextPage = () => {
             ["Max: Pinto:USDC -> Pinto",      "getMaxAmountIn", localeNumber(18, 0), [PINTOUSDC, BEAN]],
           ]}
           raw={raw}
-          multicall={false}
         />
       </div>
       <div className={COL_ITEM}>
