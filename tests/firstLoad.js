@@ -11,7 +11,11 @@ let second, used, fail;
 const send = ethers.providers.JsonRpcProvider.prototype.send;
 ethers.providers.JsonRpcProvider.prototype.send = async function (method) {
   sent.push(method);
-  if (fail) throw fail;
+  if (fail) {
+    const error = fail;
+    if (error.once) fail = undefined;
+    throw error;
+  }
   const now = Math.floor(Date.now() / 1000);
   if (now !== second) [second, used] = [now, 0];
   if (++used > LIMIT) throw refused;
@@ -40,9 +44,15 @@ async function test() {
   await new Promise(resolve => setTimeout(resolve, 10)); // Ethers' own cache lasts one event loop.
   assert.equal(await read(recovering), '0x1234');
 
+  // Some nodes report a quota in a JSON-RPC error with HTTP 200.
+  sent.length = 0;
+  fail = { once: true, code: 'SERVER_ERROR', error: { code: -32005, message: 'rate limit exceeded' } };
+  assert.equal(await read(recovering), '0x1234');
+  assert.deepEqual(sent, ['eth_call', 'eth_call']);
+
   // A contract revert is an answer. It is not read again.
   sent.length = 0;
-  fail = Object.assign(new Error('revert'), { code: 'SERVER_ERROR', error: { code: 3, message: 'execution reverted' } });
+  fail = Object.assign(new Error('revert'), { code: 'SERVER_ERROR', error: { code: 3, message: 'execution reverted: rate limit' } });
   await assert.rejects(read(recovering), { code: 'CALL_EXCEPTION' });
   assert.deepEqual(sent, ['eth_call']);
 

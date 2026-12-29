@@ -40,22 +40,24 @@ class Socket {
   close(code) {
     this.readyState = 3;
     this.closed = code;
+    this.onclose?.({ code });
   }
   count(method) {
     return this.sent.filter(name => name === method).length;
   }
 }
 
-function start(events) {
+function start(events, onClose) {
   const socket = new Socket();
   const provider = new ethers.providers.WebSocketProvider(socket, { name: 'base', chainId: 8453 });
   const contract = new ethers.Contract(address, abi, provider);
-  return { socket, provider, stop: listen(contract, NAMES, event => events.push(event)) };
+  return { socket, provider, contract, stop: listen(contract, NAMES, event => events.push(event), onClose) };
 }
 
 async function test() {
   const events = [];
-  const first = start(events);
+  let disconnected = 0;
+  const first = start(events, () => disconnected++);
   first.socket.open();
   await settle();
   assert.equal(first.socket.count('eth_subscribe'), NAMES.length);
@@ -68,6 +70,7 @@ async function test() {
   assert.equal(first.provider.listenerCount(), 0);
   assert.equal(first.socket.count('eth_unsubscribe'), NAMES.length);
   assert.equal(first.socket.closed, 1000);
+  assert.equal(disconnected, 0);
   first.socket.sunrise(11);
   await settle();
   assert.equal(events.length, 1);
@@ -79,8 +82,22 @@ async function test() {
   second.socket.sunrise(12);
   await settle();
   assert.deepEqual(events.map(({ args }) => args.season.toNumber()), [10, 12]);
+  // Ethers has already queued this callback. Removing listeners alone
+  // cannot prevent it from updating the next session.
+  const season = ethers.BigNumber.from(13);
+  assert.ok(second.contract.emit('Sunrise', season, { args: { season } }));
   await second.stop();
+  await settle();
+  assert.deepEqual(events.map(({ args }) => args.season.toNumber()), [10, 12]);
   assert.equal(second.socket.closed, 1000);
+
+  // A remote disconnect should return the button to Start.
+  const lost = start(events, () => disconnected++);
+  lost.socket.close(1006);
+  assert.equal(disconnected, 1);
+  await lost.stop();
+  assert.equal(lost.provider.listenerCount(), 0);
+  assert.equal(disconnected, 1);
 
   // Leaving the page before the connection opens must not leave it open.
   const early = start(events);

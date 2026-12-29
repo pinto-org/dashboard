@@ -11,13 +11,14 @@ import { listen } from "../lib/events"
 import { parseArgs } from "../lib/utils";
 import { chainId } from "../lib/provider";
 
+const wsUrl = process.env.NEXT_PUBLIC_RPC_WS_URL?.trim();
+
 const activateListeners = (
-  handler: (event: TypedEvent<any>
-) => void) => {
-  const wsProvider = new ethers.providers.WebSocketProvider(
-    process.env.NEXT_PUBLIC_RPC_WS_URL || '',
-    { name: 'Unknown', chainId }
-  )
+  url: string,
+  handler: (event: TypedEvent<any>) => void,
+  onClose: () => void,
+) => {
+  const wsProvider = new ethers.providers.WebSocketProvider(url, { name: 'Unknown', chainId })
   const _beanstalk = Beanstalk__factory.connect(contracts.beanstalk.address, wsProvider)
   // The type check rejects names that are missing from the ABI.
   const filters : (keyof typeof _beanstalk.filters)[] = [
@@ -51,7 +52,7 @@ const activateListeners = (
     'ClaimPlenty',
   ]
 
-  return listen(_beanstalk, filters, handler);
+  return listen(_beanstalk, filters, handler, onClose);
 }
 
 const EventItem : React.FC<{ evt: TypedEvent<any> }> = ({ evt }) => {
@@ -71,7 +72,9 @@ const EventItem : React.FC<{ evt: TypedEvent<any> }> = ({ evt }) => {
 const Events : NextPage = () => {
   const [on,   setOn]   = useState(false);
   const [evts, setEvts] = useState<TypedEvent[]>([]);
+  const [failed, setFailed] = useState(false);
   const start = () => {
+    setFailed(false);
     setEvts([]);
     setOn(true);
   };
@@ -80,25 +83,29 @@ const Events : NextPage = () => {
   };
 
   useEffect(() => {
-    if (!on) return;
-    const cancel = activateListeners(
-      (event) => setEvts(
-        (prevState) => {
-          const newArr = [event, ...prevState]
-          return newArr;
-        }
-      )
-    );
-    return () => { cancel(); };
+    if (!on || !wsUrl) return;
+    const disconnected = () => {
+      setOn(false);
+      setFailed(true);
+    };
+    try {
+      const cancel = activateListeners(wsUrl, event => setEvts(prev => [event, ...prev]), disconnected);
+      return () => { cancel(); };
+    } catch {
+      disconnected();
+    }
   }, [on])
 
   return (
     <Page rightHeader={
-      <button onClick={on ? end : start}>
-        {on ? 'Stop' : 'Start'} listening
-      </button>
+      wsUrl ? (
+        <button onClick={on ? end : start}>
+          {on ? 'Stop' : 'Start'} listening
+        </button>
+      ) : <span role="status">Event stream not configured</span>
     }>
       <div className="w-[800px] space-y-2">
+        {failed && <div role="status">Event stream disconnected. Start listening to retry.</div>}
         {evts.map((evt) => (
           <EventItem
             evt={evt}

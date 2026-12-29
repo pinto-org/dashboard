@@ -100,6 +100,12 @@ async function testHistory() {
     assert.deepEqual(await firstRow({ ...backup, getLogs }), rows[0][1]);
     assert.deepEqual(requests.splice(0), [['eth_getBlockReceipts', [receipt.blockNumber]]]);
   }
+  let refused = 0;
+  const throttled = { ...backup, getLogs: async () => { refused++; throw { status: 429 }; } };
+  assert.deepEqual(await firstRow(throttled), rows[0][1]);
+  assert.equal(refused, 1);
+  assert.deepEqual(requests.splice(0), [['eth_getBlockReceipts', [receipt.blockNumber]]]);
+
   for (const invalid of [
     null, {}, [], [{ ...receipt, blockNumber: 100 }], [{ ...receipt, status: '0x0' }],
     [{ ...receipt, transactionHash: 'wrong' }], [{ ...receipt, logs: null }],
