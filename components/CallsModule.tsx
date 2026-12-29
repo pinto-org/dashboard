@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Contract } from 'ethers-multicall';
+import { Contract as EthersContract } from 'ethers';
 
 import contracts from '../lib/contracts';
 import { Beanstalk } from '../generated';
@@ -132,7 +133,7 @@ const CallsModule : React.FC<{
       const results = await Promise.all(
         slots.map(async ([, method, , args = []]) => {
           try {
-            return await contracts.beanstalk[method](...args);
+            return await (contracts.beanstalk as EthersContract)[method](...args);
           } catch {
             return null;
           }

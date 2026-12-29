@@ -154,7 +154,7 @@ const ViewFunctionCaller: React.FC<{ title?: string }> = ({ title = 'View Functi
       });
 
       // Call the function
-      const contract = contracts.beanstalk;
+      const contract = contracts.beanstalk as ethers.Contract;
       const functionResult = await contract[selectedFunction](...args);
 
       setResult(functionResult);

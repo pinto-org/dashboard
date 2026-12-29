@@ -7,6 +7,7 @@ import Module from "../components/Module"
 import { Beanstalk__factory } from "../generated";
 import { TypedEvent } from '../generated/common';
 import contracts from "../lib/contracts"
+import { listen } from "../lib/events"
 import { parseArgs } from "../lib/utils";
 import { chainId } from "../lib/provider";
 
@@ -18,11 +19,10 @@ const activateListeners = (
     { name: 'Unknown', chainId }
   )
   const _beanstalk = Beanstalk__factory.connect(contracts.beanstalk.address, wsProvider)
+  // The type check rejects names that are missing from the ABI.
   const filters : (keyof typeof _beanstalk.filters)[] = [
     /// Sun
     'Sunrise',
-    'Reward',
-    'SeasonOfPlenty',
     'TemperatureChange',
     'Unpause',
     'Soil',
@@ -33,17 +33,11 @@ const activateListeners = (
     'PlotTransfer',
     'Sow',
     'Harvest',
-    /// Barn
-    'Pick',
-    'Chop',
-    'SetFertilizer',
-    'ChangeUnderlying',
     /// Silo
     'AddDeposit',
     'RemoveDeposit',
     'RemoveDeposits',
     'StalkBalanceChanged(address,int256,int256)',
-    'SeedsBalanceChanged',
     /// Convert
     'Convert',
     /// Market
@@ -57,19 +51,7 @@ const activateListeners = (
     'ClaimPlenty',
   ]
 
-  ///
-  filters.forEach((f) => {
-    // @ts-ignore
-    _beanstalk.on(
-      _beanstalk.filters[f](),
-      (...args) => {
-        console.debug(`handle: ${f}`, args)
-        handler(args[args.length - 1] as TypedEvent<any>)
-      }
-    );
-  })
-
-  return () => { _beanstalk.removeAllListeners() };
+  return listen(_beanstalk, filters, handler);
 }
 
 const EventItem : React.FC<{ evt: TypedEvent<any> }> = ({ evt }) => {
@@ -98,6 +80,7 @@ const Events : NextPage = () => {
   };
 
   useEffect(() => {
+    if (!on) return;
     const cancel = activateListeners(
       (event) => setEvts(
         (prevState) => {
@@ -106,7 +89,7 @@ const Events : NextPage = () => {
         }
       )
     );
-    return () => cancel();
+    return () => { cancel(); };
   }, [on])
 
   return (
@@ -119,7 +102,7 @@ const Events : NextPage = () => {
         {evts.map((evt) => (
           <EventItem
             evt={evt}
-            key={`${evt.blockNumber}-${evt.transactionIndex}`}
+            key={`${evt.blockNumber}-${evt.logIndex}`}
           />
         ))}
       </div>
